@@ -152,7 +152,7 @@ export const dealsApi = {
   },
 
   listAll: async (params?: DealListParams): Promise<Deal[]> => {
-    const pageSize = params?.limit && params.limit > 0 ? params.limit : 500;
+    const pageSize = params?.limit && params.limit > 0 ? params.limit : 1000;
     const deals: Deal[] = [];
     let offset = params?.offset && params.offset > 0 ? params.offset : 0;
     while (offset < 20000) {
