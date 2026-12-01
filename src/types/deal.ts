@@ -31,6 +31,7 @@ export interface Deal {
   googleCalendarEventIds?: Record<string, string> | null;
   phoneNumber?: string | null;
   email?: string | null;
+  notes?: string | null;
   finalThankYouSent?: boolean | null;
   eventDateAsked?: boolean | null;
   contactNumberAsked?: boolean | null;
@@ -108,6 +109,7 @@ export interface DealUpdateRequest {
   venue?: string | null;
   phoneNumber?: string | null;
   email?: string | null;
+  notes?: string | null;
   finalThankYouSent?: boolean | null;
   eventDateAsked?: boolean | null;
   contactNumberAsked?: boolean | null;

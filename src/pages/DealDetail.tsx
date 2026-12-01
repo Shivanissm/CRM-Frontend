@@ -75,6 +75,9 @@ export default function DealDetail() {
   const [tooltipPosition, setTooltipPosition] = useState<{ top: number; left: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>('Activity');
+  const [noteDraft, setNoteDraft] = useState('');
+  const [noteEditing, setNoteEditing] = useState(false);
+  const [noteSaving, setNoteSaving] = useState(false);
   const [showErrorToast, setShowErrorToast] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showSuccessToast, setShowSuccessToast] = useState(false);
@@ -1004,6 +1007,30 @@ export default function DealDetail() {
     }
   };
 
+  const handleSaveNote = async () => {
+    if (!id || isNewDeal) return;
+    const trimmed = noteDraft.trim();
+    if (!trimmed) return;
+    setNoteSaving(true);
+    try {
+      const updatedDeal = await dealsApi.update(Number(id), { notes: trimmed });
+      setDeal(updatedDeal);
+      setNoteDraft(updatedDeal.notes || trimmed);
+      setNoteEditing(false);
+      setShowSuccessToast(true);
+    } catch (error: any) {
+      const message = error?.response?.data?.message || error?.message || 'Failed to save note.';
+      setErrorMessage(message);
+      setShowErrorToast(true);
+      setTimeout(() => {
+        setShowErrorToast(false);
+        setErrorMessage(null);
+      }, 5000);
+    } finally {
+      setNoteSaving(false);
+    }
+  };
+
   const handleFieldChange = (field: string, value: any) => {
     setFormData((prev) => {
       const newData = { ...prev, [field]: value };
@@ -1822,14 +1849,14 @@ export default function DealDetail() {
                   )}
                 </div>
 
-                {(formData.phoneNumber || person?.phone || '').trim() && (
-                  <div className="deal-field-row">
-                    <div className="deal-field-display">
-                      <span className="deal-field-icon">📞</span>
-                      <span className="deal-field-text">{(formData.phoneNumber || person?.phone || '').trim()}</span>
-                    </div>
+                <div className="deal-field-row">
+                  <div className="deal-field-display">
+                    <span className="deal-field-icon">📞</span>
+                    <span className="deal-field-text">
+                      {(formData.phoneNumber || person?.phone || '').trim() || '—'}
+                    </span>
                   </div>
-                )}
+                </div>
 
                 <div className="deal-field-row">
                   <div className="deal-field-display">
@@ -2385,6 +2412,65 @@ export default function DealDetail() {
             ))}
           </div>
 
+          {activeTab === 'Notes' ? (
+            <div className="deal-note-panel">
+              {noteEditing ? (
+                <div className="deal-note-editor">
+                  <textarea
+                    className="deal-note-input"
+                    value={noteDraft}
+                    onChange={(e) => setNoteDraft(e.target.value)}
+                    placeholder="Write a note..."
+                    autoFocus
+                  />
+                  <div className="deal-note-actions">
+                    <button
+                      type="button"
+                      className="deal-note-cancel"
+                      onClick={() => {
+                        setNoteDraft(deal?.notes || '');
+                        setNoteEditing(false);
+                      }}
+                      disabled={noteSaving}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className="deal-note-save"
+                      onClick={handleSaveNote}
+                      disabled={noteSaving || !noteDraft.trim()}
+                    >
+                      {(deal?.notes || '').trim() ? 'Update' : 'Save'}
+                    </button>
+                  </div>
+                </div>
+              ) : (deal?.notes || '').trim() ? (
+                <button
+                  type="button"
+                  className="deal-note-card"
+                  onClick={() => {
+                    setNoteDraft(deal?.notes || '');
+                    setNoteEditing(true);
+                  }}
+                >
+                  {deal?.notes}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="deal-note-add"
+                  onClick={() => {
+                    setNoteDraft('');
+                    setNoteEditing(true);
+                  }}
+                >
+                  + Add note
+                </button>
+              )}
+            </div>
+          ) : (
+          <>
           {/* Activity Input Area */}
           <div className="deal-activity-input-area">
             <div 
@@ -2578,6 +2664,8 @@ export default function DealDetail() {
               + Schedule an activity
             </button>
           </div>
+          </>
+          )}
 
           {/* History Section */}
           <div className="deal-history-section">
