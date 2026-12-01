@@ -52,6 +52,10 @@ export default function ActivitiesList(): JSX.Element {
   const [_currentPage, setCurrentPage] = useState(0);
   const [category, setCategory] = useState<'Activity' | 'Call' | 'Meeting scheduler'>('Activity');
   const [tab, setTab] = useState<TabOption>('Today');
+  const tabRef = useRef<TabOption>(tab);
+  useEffect(() => {
+    tabRef.current = tab;
+  }, [tab]);
   
   // Initialize filters with "Today" date range to avoid blank initial load
   const getInitialFilters = (): ActivityFilters => {
@@ -1299,6 +1303,10 @@ useEffect(() => {
                   setActivityPendingCount(allActivities.filter((a) => !a.done).length);
                   setActivityCompletedCount(allActivities.filter((a) => a.done).length);
                 });
+              } else if (tabRef.current === 'Overdue') {
+                // List is narrowed to overdue rows. Keep the summary cards on the full counts.
+                const summaryFiltersForOverdue = { ...currentFilters, dateFrom: undefined, dateTo: undefined, done: undefined };
+                loadCounts(summaryFiltersForOverdue);
               } else {
                 // Filters applied (but NOT service category filter - already handled above)
                 const allActivities = accumulatedData.content ?? [];
@@ -1380,6 +1388,10 @@ useEffect(() => {
                   setActivityPendingCount(activities.filter((a) => !a.done).length);
                   setActivityCompletedCount(activities.filter((a) => a.done).length);
                 });
+              } else if (tabRef.current === 'Overdue') {
+                // List is narrowed to overdue rows. Keep the summary cards on the full counts.
+                const summaryFiltersForOverdue = { ...currentFilters, dateFrom: undefined, dateTo: undefined, done: undefined };
+                loadCounts(summaryFiltersForOverdue);
               } else {
                 // Filters applied (but NOT service category filter - already handled above)
           const activities = response.content ?? [];
@@ -1495,6 +1507,12 @@ useEffect(() => {
           if (currentFilters.organizationId) summaryFilters.organizationId = currentFilters.organizationId;
           if (currentFilters.assignedUserId) summaryFilters.assignedUserId = currentFilters.assignedUserId;
           if (currentFilters.done !== undefined) summaryFilters.done = currentFilters.done;
+        }
+        // Overdue narrows the list only. Summary cards stay the full counts.
+        if (tabRef.current === 'Overdue') {
+          delete summaryFilters.dateFrom;
+          delete summaryFilters.dateTo;
+          delete summaryFilters.done;
         }
 
         // Include service category filter if requested and available
@@ -2586,13 +2604,23 @@ useEffect(() => {
       } else if (tab === 'To‑do') {
         // To-do: not done activities, preserve other filters
         newFilters.done = false;
+      } else if (tab === 'Overdue') {
+        // Ask the server for unfinished activities due before today.
+        // The list stays newest-due-date first, so the first page is already overdue.
+        const yesterday = new Date(today);
+        yesterday.setDate(today.getDate() - 1);
+        delete newFilters.dateFrom;
+        newFilters.dateTo = formatDateDDMMYYYY(yesterday);
+        newFilters.done = false;
       }
     }
     
     // Handle done filter for tabs that need it (unless dates came from URL)
     if (!hasUrlDateParams) {
-      if (tab === 'To‑do') {
+      if (tab === 'To‑do' || tab === 'Overdue') {
         newFilters.done = false;
+      } else {
+        delete newFilters.done;
       }
     }
 
@@ -4456,7 +4484,9 @@ const handleEditSave = async (value: ActivityFormValues & { id?: number }) => {
         const visibleActivities = data.content.filter(shouldShow);
         const visibleCount = visibleActivities.length;
         const totalInData = data.content.length;
-        const totalExpected = activityTotalCount || data.totalElements || 0;
+        const totalExpected = tab === 'Overdue'
+          ? (data.totalElements || 0)
+          : (activityTotalCount || data.totalElements || 0);
         const filteredOut = totalInData - visibleCount;
         const notLoaded = totalExpected - totalInData;
         

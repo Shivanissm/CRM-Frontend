@@ -2730,3 +2730,86 @@
     white-space: normal;
   }
 }
+
+.deal-note-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 16px 0 8px;
+}
+
+.deal-note-add,
+.deal-note-card,
+.deal-note-editor {
+  width: 100%;
+  text-align: left;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 12px;
+  color: #1f2937;
+}
+
+.deal-note-add {
+  padding: 28px 16px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: #92400e;
+}
+
+.deal-note-card {
+  padding: 16px;
+  cursor: pointer;
+  white-space: pre-wrap;
+  line-height: 1.5;
+  font-size: 14px;
+}
+
+.deal-note-editor {
+  padding: 12px;
+}
+
+.deal-note-input {
+  width: 100%;
+  min-height: 140px;
+  resize: vertical;
+  border: none;
+  background: transparent;
+  font: inherit;
+  color: #1f2937;
+  outline: none;
+}
+
+.deal-note-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.deal-note-cancel,
+.deal-note-save {
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.deal-note-cancel {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  color: #374151;
+}
+
+.deal-note-save {
+  background: #db2777;
+  border: none;
+  color: #fff;
+}
+
+.deal-note-save:disabled,
+.deal-note-cancel:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
