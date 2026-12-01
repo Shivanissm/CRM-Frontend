@@ -30,6 +30,7 @@ export interface Deal {
   googleCalendarEventId?: string | null;
   googleCalendarEventIds?: Record<string, string> | null;
   phoneNumber?: string | null;
+  instagramId?: string | null;
   email?: string | null;
   notes?: string | null;
   finalThankYouSent?: boolean | null;
@@ -68,6 +69,7 @@ export interface DealCreateRequest {
   commissionAmount?: number | null;
   venue?: string | null;
   phoneNumber?: string | null;
+  instagramId?: string | null;
   email?: string | null;
   finalThankYouSent?: boolean | null;
   eventDateAsked?: boolean | null;
@@ -108,6 +110,7 @@ export interface DealUpdateRequest {
   commissionAmount?: number | null;
   venue?: string | null;
   phoneNumber?: string | null;
+  instagramId?: string | null;
   email?: string | null;
   notes?: string | null;
   finalThankYouSent?: boolean | null;

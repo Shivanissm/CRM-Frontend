@@ -78,6 +78,8 @@ export default function DealDetail() {
   const [noteDraft, setNoteDraft] = useState('');
   const [noteEditing, setNoteEditing] = useState(false);
   const [noteSaving, setNoteSaving] = useState(false);
+  const [activeSection, setActiveSection] = useState<'summary' | 'event' | 'additional' | null>(null);
+  const [sectionSaving, setSectionSaving] = useState(false);
   const [showErrorToast, setShowErrorToast] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showSuccessToast, setShowSuccessToast] = useState(false);
@@ -134,6 +136,7 @@ export default function DealDetail() {
     eventType?: string;
     venue?: string;
     phoneNumber?: string;
+    instagramId?: string;
     email?: string;
     eventDate?: string;
     eventDates?: string[];
@@ -155,6 +158,7 @@ export default function DealDetail() {
     eventType: '',
     venue: '',
     phoneNumber: '',
+    instagramId: '',
     email: '',
     eventDate: '',
     eventDates: [],
@@ -245,6 +249,7 @@ export default function DealDetail() {
         eventType: '',
         venue: '',
         phoneNumber: personData.phone || '',
+        instagramId: '',
         email: personData.email || '',
         eventDate: '',
         eventDates: [],
@@ -320,13 +325,11 @@ export default function DealDetail() {
 
       // Load person data if personId exists
       let personEmail = '';
-      let personPhone = '';
       if (dealData.personId) {
         try {
           const personData = await personsApi.get(dealData.personId);
           setPerson(personData);
           personEmail = personData.email || '';
-          personPhone = personData.phone || '';
         } catch (error) {
           console.error('Failed to load person data:', error);
         }
@@ -358,7 +361,8 @@ export default function DealDetail() {
         categoryId: typeof dealData.categoryId === 'number' ? dealData.categoryId : (typeof dealData.categoryId === 'string' ? Number(dealData.categoryId) || null : null),
         eventType: dealData.eventType || '',
         venue: dealData.venue || '',
-        phoneNumber: dealData.phoneNumber || personPhone || '',
+        phoneNumber: dealData.phoneNumber || '',
+        instagramId: dealData.instagramId || '',
         email: dealData.email || personEmail || '',
         eventDate: dealData.eventDate ? formatDateForInput(dealData.eventDate) : '',
         eventDates: getAllEventDates(dealData),
@@ -1031,6 +1035,87 @@ export default function DealDetail() {
     }
   };
 
+  const saveSection = async (section: 'summary' | 'event' | 'additional') => {
+    if (!id || isNewDeal) return;
+    const toNullIfEmpty = (value: string | null | undefined): string | null => {
+      if (value === null || value === undefined) return null;
+      const trimmed = value.trim();
+      return trimmed === '' ? null : trimmed;
+    };
+
+    let payload: DealUpdateRequest = {};
+    if (section === 'summary') {
+      payload = {
+        value: formData.value ? parseFloat(formData.value) : 0,
+        phoneNumber: (formData.phoneNumber || '').trim(),
+        instagramId: (formData.instagramId || '').trim(),
+      };
+    } else if (section === 'event') {
+      payload = {
+        venue: toNullIfEmpty(formData.venue),
+        eventType: toNullIfEmpty(formData.eventType),
+        ...normalizeEventDatesForRequest(formData.eventDate || null, formData.eventDates || null),
+      };
+    } else {
+      payload = {
+        phoneNumber: (formData.phoneNumber || '').trim(),
+        instagramId: (formData.instagramId || '').trim(),
+        commissionAmount: formData.commissionAmount ? parseFloat(formData.commissionAmount) : null,
+        source: formData.source ? (formData.source as DealSource) : undefined,
+        subSource: (formData.source === 'Direct' && formData.subSource) ? (formData.subSource as DealSubSource) : undefined,
+      };
+    }
+
+    setSectionSaving(true);
+    try {
+      const updatedDeal = await dealsApi.update(Number(id), payload);
+      setDeal(updatedDeal);
+      setFormData((prev) => ({
+        ...prev,
+        value: updatedDeal.value?.toString() || '0',
+        phoneNumber: updatedDeal.phoneNumber || '',
+        instagramId: updatedDeal.instagramId || '',
+        venue: updatedDeal.venue || '',
+        eventType: updatedDeal.eventType || '',
+        eventDate: updatedDeal.eventDate ? formatDateForInput(updatedDeal.eventDate) : '',
+        eventDates: getAllEventDates(updatedDeal),
+        commissionAmount: updatedDeal.commissionAmount?.toString() || '',
+        source: updatedDeal.source || '',
+        subSource: updatedDeal.subSource || '',
+      }));
+      setActiveSection(null);
+      setEditingField(null);
+      setShowSuccessToast(true);
+    } catch (error: any) {
+      const message = error?.response?.data?.message || error?.message || 'Failed to save.';
+      setErrorMessage(message);
+      setShowErrorToast(true);
+      setTimeout(() => {
+        setShowErrorToast(false);
+        setErrorMessage(null);
+      }, 5000);
+    } finally {
+      setSectionSaving(false);
+    }
+  };
+
+  const renderSectionSave = (section: 'summary' | 'event' | 'additional') => {
+    if (isNewDeal || activeSection !== section) return null;
+    return (
+      <button
+        type="button"
+        className="deal-section-save"
+        disabled={sectionSaving}
+        onClick={(e) => {
+          e.stopPropagation();
+          void saveSection(section);
+        }}
+      >
+        {sectionSaving ? 'Saving...' : 'Save'}
+      </button>
+    );
+  };
+
   const handleFieldChange = (field: string, value: any) => {
     setFormData((prev) => {
       const newData = { ...prev, [field]: value };
@@ -1081,6 +1166,7 @@ export default function DealDetail() {
         eventType: toNullIfEmpty(formData.eventType),
         venue: toNullIfEmpty(formData.venue),
         phoneNumber: toNullIfEmpty(formData.phoneNumber),
+        instagramId: toNullIfEmpty(formData.instagramId),
         email: toNullIfEmpty(formData.email),
         ...normalizeEventDatesForRequest(formData.eventDate || null, formData.eventDates || null),
         commissionAmount: formData.commissionAmount ? parseFloat(formData.commissionAmount) : null,
@@ -1131,6 +1217,7 @@ export default function DealDetail() {
           eventType: toNullIfEmpty(formData.eventType),
           venue: toNullIfEmpty(formData.venue),
           phoneNumber: toNullIfEmpty(formData.phoneNumber),
+          instagramId: toNullIfEmpty(formData.instagramId),
           email: toNullIfEmpty(formData.email),
           ...normalizeEventDatesForRequest(formData.eventDate || null, formData.eventDates || null),
           commissionAmount: parseCommissionAmount(formData.commissionAmount),
@@ -1159,6 +1246,7 @@ export default function DealDetail() {
           eventType: updatedDeal.eventType || '',
           venue: updatedDeal.venue || '',
           phoneNumber: updatedDeal.phoneNumber || '',
+          instagramId: updatedDeal.instagramId || '',
           email: updatedDeal.email || '',
           eventDate: updatedDeal.eventDate ? formatDateForInput(updatedDeal.eventDate) : '',
           eventDates: getAllEventDates(updatedDeal),
@@ -1203,6 +1291,7 @@ export default function DealDetail() {
         eventType: deal.eventType || '',
         venue: deal.venue || '',
         phoneNumber: deal.phoneNumber || '',
+        instagramId: deal.instagramId || '',
         email: deal.email || person?.email || '',
         eventDate: deal.eventDate ? formatDateForInput(deal.eventDate) : '',
         commissionAmount: deal.commissionAmount?.toString() || '',
@@ -1790,11 +1879,12 @@ export default function DealDetail() {
         {/* Left Sidebar */}
         <div className="deal-detail-left">
           {/* Summary Section */}
-          <div className="deal-section deal-card deal-card-summary">
+          <div className="deal-section deal-card deal-card-summary" onClick={() => { if (!isNewDeal) setActiveSection('summary'); }}>
             <div className="deal-section-header" onClick={() => setSummaryExpanded(!summaryExpanded)}>
               <span className="deal-section-title">
                 {summaryExpanded ? '▼' : '▶'} Summary
               </span>
+              {renderSectionSave('summary')}
             </div>
             {summaryExpanded && (
               <div className="deal-section-content">
@@ -1850,32 +1940,76 @@ export default function DealDetail() {
                 </div>
 
                 <div className="deal-field-row">
-                  <div className="deal-field-display">
-                    <span className="deal-field-icon">📞</span>
-                    <span className="deal-field-text">
-                      {(formData.phoneNumber || person?.phone || '').trim() || '—'}
-                    </span>
-                  </div>
+                  {editingField === 'phoneNumber' ? (
+                    <div className="deal-field-with-icon-input">
+                      <span className="deal-field-icon">📞</span>
+                      <input
+                        type="text"
+                        className="deal-field-input"
+                        value={formData.phoneNumber || person?.phone || ''}
+                        onChange={(e) => handleFieldChange('phoneNumber', e.target.value)}
+                        onBlur={() => setEditingField(null)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') setEditingField(null);
+                        }}
+                        placeholder="Enter phone number"
+                        autoFocus
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      className="deal-field-display"
+                      onClick={() => setEditingField('phoneNumber')}
+                      style={{ cursor: 'pointer' }}
+                    >
+                      <span className="deal-field-icon">📞</span>
+                      <span className="deal-field-text">
+                        {(formData.phoneNumber || person?.phone || '').trim() || '—'}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="deal-field-row">
-                  <div className="deal-field-display">
-                    <span className="deal-field-icon">@</span>
-                    {person?.instagramId?.trim() ? (
-                      <a
-                        className="deal-field-text"
-                        href={instagramProfileUrl(person.instagramId)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        style={{ color: '#2563eb', textDecoration: 'underline' }}
-                      >
-                        {person.instagramId.trim().replace(/^@/, '')}
-                      </a>
-                    ) : (
-                      <span className="deal-field-text">—</span>
-                    )}
-                  </div>
+                  {editingField === 'instagramId' ? (
+                    <div className="deal-field-with-icon-input">
+                      <span className="deal-field-icon">@</span>
+                      <input
+                        type="text"
+                        className="deal-field-input"
+                        value={formData.instagramId || person?.instagramId || ''}
+                        onChange={(e) => handleFieldChange('instagramId', e.target.value)}
+                        onBlur={() => setEditingField(null)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') setEditingField(null);
+                        }}
+                        placeholder="Enter Instagram ID"
+                        autoFocus
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      className="deal-field-display"
+                      onClick={() => setEditingField('instagramId')}
+                      style={{ cursor: 'pointer' }}
+                    >
+                      <span className="deal-field-icon">@</span>
+                      {(formData.instagramId || person?.instagramId || '').trim() ? (
+                        <a
+                          className="deal-field-text"
+                          href={instagramProfileUrl(formData.instagramId || person?.instagramId || '')}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          style={{ color: '#2563eb', textDecoration: 'underline' }}
+                        >
+                          {(formData.instagramId || person?.instagramId || '').trim().replace(/^@/, '')}
+                        </a>
+                      ) : (
+                        <span className="deal-field-text">—</span>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* Set Expected Close Date */}
@@ -2027,11 +2161,12 @@ export default function DealDetail() {
           </div>
 
           {/* Event Information Section */}
-          <div className="deal-section deal-card deal-card-event">
+          <div className="deal-section deal-card deal-card-event" onClick={() => { if (!isNewDeal) setActiveSection('event'); }}>
             <div className="deal-section-header" onClick={() => setEventInfoExpanded(!eventInfoExpanded)}>
               <span className="deal-section-title">
                 {eventInfoExpanded ? '▼' : '▶'} EVENT INFORMATION
               </span>
+              {renderSectionSave('event')}
             </div>
             {eventInfoExpanded && (
               <div className="deal-section-content">
@@ -2236,11 +2371,12 @@ export default function DealDetail() {
           )}
 
           {/* Additional Information Section */}
-          <div className="deal-section deal-card deal-card-additional">
+          <div className="deal-section deal-card deal-card-additional" onClick={() => { if (!isNewDeal) setActiveSection('additional'); }}>
             <div className="deal-section-header" onClick={() => setAdditionalInfoExpanded(!additionalInfoExpanded)}>
               <span className="deal-section-title">
                 {additionalInfoExpanded ? '▼' : '▶'} ADDITIONAL INFORMATION
               </span>
+              {renderSectionSave('additional')}
             </div>
             {additionalInfoExpanded && (
               <div className="deal-section-content">
@@ -2249,9 +2385,20 @@ export default function DealDetail() {
                   <input
                     type="text"
                     className="deal-field-input"
-                    value={formData.phoneNumber || ''}
+                    value={formData.phoneNumber || person?.phone || ''}
                     onChange={(e) => handleFieldChange('phoneNumber', e.target.value)}
-                    placeholder={person?.phone || 'Enter phone number'}
+                    placeholder="Enter phone number"
+                    style={{ pointerEvents: 'auto', userSelect: 'text', cursor: 'text' }}
+                  />
+                </div>
+                <div className="deal-field-row">
+                  <span className="deal-field-label">Instagram ID</span>
+                  <input
+                    type="text"
+                    className="deal-field-input"
+                    value={formData.instagramId || person?.instagramId || ''}
+                    onChange={(e) => handleFieldChange('instagramId', e.target.value)}
+                    placeholder="Enter Instagram ID"
                     style={{ pointerEvents: 'auto', userSelect: 'text', cursor: 'text' }}
                   />
                 </div>
@@ -2507,9 +2654,7 @@ export default function DealDetail() {
             <div className="deal-focus-content">
               {loadingActivities ? (
                 <div>Loading activities...</div>
-                ) : getFocusActivities().length === 0 ? (
-                <div className="deal-focus-empty">No focus items yet. Scheduled activities, pinned notes, email drafts and scheduled emails will appear here.</div>
-              ) : (
+              ) : getFocusActivities().length > 0 ? (
                 <div className="deal-activity-list">
                   {getFocusActivities().map((activity) => (
                     <div key={activity.id} className={`deal-activity-item ${getActivityColorClass(activity)}`}>
@@ -2655,6 +2800,19 @@ export default function DealDetail() {
                     </div>
                   ))}
                 </div>
+              ) : null}
+              {(deal?.notes || '').trim() && (
+                <button
+                  type="button"
+                  className="deal-note-card deal-note-under-focus"
+                  onClick={() => {
+                    setNoteDraft(deal?.notes || '');
+                    setNoteEditing(true);
+                    setActiveTab('Notes');
+                  }}
+                >
+                  {deal?.notes}
+                </button>
               )}
             </div>
             <button 
