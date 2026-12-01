@@ -729,6 +729,27 @@
   text-transform: uppercase;
 }
 
+.deal-section-save {
+  margin-left: auto;
+  background: #db2777;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.deal-section-save:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.deal-note-under-focus {
+  margin-top: 12px;
+}
+
 .deal-card-summary {
   box-shadow: 0 6px 18px rgba(31, 42, 51, 0.06);
   border-color: #DED8D0;
