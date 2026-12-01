@@ -22,7 +22,7 @@ import PipelineModal from '../components/PipelineModal';
 import ReorderPipelinesModal from '../components/ReorderPipelinesModal';
 import Loader from '../components/Loader';
 import axios from 'axios';
-import { getStoredToken } from '../utils/authToken';
+import { getStoredToken, getStoredUser } from '../utils/authToken';
 import { withApiBase } from '../config/api';
 import { getDisplayStageName } from '../utils/stageNames';
 import { formatIndiaDate, formatIndiaDateTime, parseIndiaDateTime } from '../utils/indiaTime';
@@ -136,6 +136,92 @@ const formatDateYYYYMMDD = (date: Date): string => {
   return `${year}-${month}-${day}`;
 };
 
+const DEALS_DATE_OPTION_KEY = 'dealsDateRangeOption';
+const DEALS_DATE_START_KEY = 'dealsDateRangeStart';
+const DEALS_DATE_END_KEY = 'dealsDateRangeEnd';
+
+const computePresetDateRange = (option: string): { start: string; end: string } | null => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  let startDate: Date;
+  let endDate = new Date(today);
+  endDate.setHours(23, 59, 59, 999);
+
+  switch (option) {
+    case 'Today':
+      startDate = new Date(today);
+      break;
+    case 'Yesterday':
+      startDate = new Date(today);
+      startDate.setDate(startDate.getDate() - 1);
+      endDate = new Date(startDate);
+      endDate.setHours(23, 59, 59, 999);
+      break;
+    case 'This week':
+      startDate = new Date(today);
+      startDate.setDate(today.getDate() - today.getDay());
+      break;
+    case 'Last week':
+      startDate = new Date(today);
+      startDate.setDate(today.getDate() - today.getDay() - 7);
+      endDate = new Date(startDate);
+      endDate.setDate(endDate.getDate() + 6);
+      endDate.setHours(23, 59, 59, 999);
+      break;
+    case 'This month':
+      startDate = new Date(today.getFullYear(), today.getMonth(), 1);
+      break;
+    case 'Last month':
+      startDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+      endDate = new Date(today.getFullYear(), today.getMonth(), 0);
+      endDate.setHours(23, 59, 59, 999);
+      break;
+    case 'Last 7 days':
+      startDate = new Date(today);
+      startDate.setDate(startDate.getDate() - 7);
+      break;
+    case 'Last 30 days':
+      startDate = new Date(today);
+      startDate.setDate(startDate.getDate() - 30);
+      break;
+    default:
+      return null;
+  }
+
+  return {
+    start: formatDateYYYYMMDD(startDate),
+    end: formatDateYYYYMMDD(endDate),
+  };
+};
+
+const readSavedDateFilter = (): { start: string; end: string; option: string } => {
+  const defaultFilter = { start: '', end: '', option: 'All' };
+  try {
+    const option = localStorage.getItem(DEALS_DATE_OPTION_KEY);
+    const start = localStorage.getItem(DEALS_DATE_START_KEY) ?? '';
+    const end = localStorage.getItem(DEALS_DATE_END_KEY) ?? '';
+    if (!option) {
+      return defaultFilter;
+    }
+    if (option === 'All') {
+      return { start: '', end: '', option: 'All' };
+    }
+    if (option === 'custom' && start && end) {
+      return { start, end, option: '' };
+    }
+    const preset = computePresetDateRange(option);
+    if (preset) {
+      return { ...preset, option };
+    }
+  } catch {
+    return defaultFilter;
+  }
+  return defaultFilter;
+};
+
+const isDealsFilterAdmin = (): boolean =>
+  (getStoredUser()?.role || '').toUpperCase() === 'ADMIN';
+
 type DealFilterStatus = 'all' | DealStatus;
 
 interface DealFormState {
@@ -232,21 +318,22 @@ const Deals = () => {
   const [activitiesByDealId, setActivitiesByDealId] = useState<Map<number, Activity[]>>(new Map());
   const [filterStatus, setFilterStatus] = useState<DealFilterStatus>(() => {
     const saved = localStorage.getItem('dealsFilterStatus');
-    // Default to 'IN_PROGRESS' (Open Deals) if nothing is saved or if 'all' is saved
-    if (!saved || saved === 'all') {
-      return 'IN_PROGRESS';
+    if (saved === 'all' || saved === 'IN_PROGRESS' || saved === 'WON' || saved === 'LOST') {
+      return saved;
     }
-    return (saved as DealFilterStatus);
+    return 'IN_PROGRESS';
   });
   const [filterOrganization, _setFilterOrganization] = useState<number | null>(() => {
     const saved = localStorage.getItem('dealsFilterOrganization');
     return saved ? Number(saved) : null;
   });
   const [filterCategory, setFilterCategory] = useState<string | null>(() => {
+    if (!isDealsFilterAdmin()) return null;
     const saved = localStorage.getItem('dealsFilterCategory');
     return saved || null;
   });
   const [filterManager, setFilterManager] = useState<number | null>(() => {
+    if (!isDealsFilterAdmin()) return null;
     const saved = localStorage.getItem('dealsFilterManager');
     return saved ? Number(saved) : null;
   });
@@ -279,17 +366,12 @@ const Deals = () => {
   const sortDropdownRef = useRef<HTMLDivElement>(null);
   const [isDateRangeModalOpen, setIsDateRangeModalOpen] = useState(false);
   const [dateRange, setDateRange] = useState<{ start: string; end: string }>(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const startDate = new Date(today.getFullYear(), today.getMonth(), 1);
-    const endDate = new Date(today);
-    endDate.setHours(23, 59, 59, 999);
-    return {
-      start: formatDateYYYYMMDD(startDate),
-      end: formatDateYYYYMMDD(endDate),
-    };
+    const saved = readSavedDateFilter();
+    return { start: saved.start, end: saved.end };
   });
-  const [selectedDateRangeOption, setSelectedDateRangeOption] = useState<string>('This month');
+  const [selectedDateRangeOption, setSelectedDateRangeOption] = useState<string>(
+    () => readSavedDateFilter().option,
+  );
   const [isDateRangeDropdownOpen, setIsDateRangeDropdownOpen] = useState(false);
   const dateRangeDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -2303,10 +2385,28 @@ const Deals = () => {
     }
   }, [selectedPipelineId]);
 
-  // Save filterStatus to localStorage
+  // Save filterStatus to localStorage until logout
   useEffect(() => {
     localStorage.setItem('dealsFilterStatus', filterStatus);
   }, [filterStatus]);
+
+  // Save the date filter until logout. Presets are recomputed on the next visit.
+  useEffect(() => {
+    const optionToStore =
+      selectedDateRangeOption || (dateRange.start && dateRange.end ? 'custom' : '');
+    if (optionToStore) {
+      localStorage.setItem(DEALS_DATE_OPTION_KEY, optionToStore);
+    } else {
+      localStorage.removeItem(DEALS_DATE_OPTION_KEY);
+    }
+    if (optionToStore === 'custom') {
+      localStorage.setItem(DEALS_DATE_START_KEY, dateRange.start);
+      localStorage.setItem(DEALS_DATE_END_KEY, dateRange.end);
+    } else {
+      localStorage.removeItem(DEALS_DATE_START_KEY);
+      localStorage.removeItem(DEALS_DATE_END_KEY);
+    }
+  }, [selectedDateRangeOption, dateRange]);
 
   // Save filterCategory to localStorage
   useEffect(() => {
@@ -2336,6 +2436,10 @@ const Deals = () => {
     endDate.setHours(23, 59, 59, 999);
 
     switch (option) {
+      case 'all':
+        setDateRange({ start: '', end: '' });
+        setSelectedDateRangeOption('All');
+        break;
       case 'today':
         startDate = new Date(today);
         setDateRange({
@@ -3900,6 +4004,12 @@ const Deals = () => {
               <div className="deals-date-range-menu">
                 <button
                   className="deals-date-range-option"
+                  onClick={() => handleDateRangeOption('all')}
+                >
+                  All
+                </button>
+                <button
+                  className="deals-date-range-option"
                   onClick={() => handleDateRangeOption('today')}
                 >
                   Today
@@ -3956,37 +4066,41 @@ const Deals = () => {
               </div>
             )}
           </div>
-          <select
-            className="filter-select"
-            value={filterCategory ?? ''}
-            onChange={(event) => {
-              const { value } = event.target;
-              if (value === '') {
-                setFilterCategory(null);
-                return;
-              }
-              setFilterCategory(value);
-            }}
-          >
-            <option value="">All Categories</option>
-            {categoryOptions.map((cat) => (
-              <option key={cat.id} value={cat.id}>
-                {cat.label}
-              </option>
-            ))}
-          </select>
-          <select
-            className="filter-select"
-            value={filterManager ?? ''}
-            onChange={(event) => setFilterManager(event.target.value === '' ? null : Number(event.target.value))}
-          >
-            <option value="">All Manager</option>
-            {filteredManagers.map((manager) => (
-              <option key={manager.id} value={manager.id}>
-                {manager.displayName || manager.email}
-              </option>
-            ))}
-          </select>
+          {isDealsFilterAdmin() && (
+            <>
+              <select
+                className="filter-select"
+                value={filterCategory ?? ''}
+                onChange={(event) => {
+                  const { value } = event.target;
+                  if (value === '') {
+                    setFilterCategory(null);
+                    return;
+                  }
+                  setFilterCategory(value);
+                }}
+              >
+                <option value="">All Categories</option>
+                {categoryOptions.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                className="filter-select"
+                value={filterManager ?? ''}
+                onChange={(event) => setFilterManager(event.target.value === '' ? null : Number(event.target.value))}
+              >
+                <option value="">All Manager</option>
+                {filteredManagers.map((manager) => (
+                  <option key={manager.id} value={manager.id}>
+                    {manager.displayName || manager.email}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
           <div className="deals-sort-container" ref={sortDropdownRef}>
             <button
               className="deals-sort-icon-btn"

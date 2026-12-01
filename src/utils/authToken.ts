@@ -77,6 +77,10 @@ export const clearAuthSession = (): void => {
       storage?.removeItem(TOKEN_KEY);
       storage?.removeItem('token');
       storage?.removeItem(USER_KEY);
+      storage?.removeItem('dealsFilterStatus');
+      storage?.removeItem('dealsDateRangeOption');
+      storage?.removeItem('dealsDateRangeStart');
+      storage?.removeItem('dealsDateRangeEnd');
     } catch (error) {
       console.warn('Unable to clear auth storage', error);
     }

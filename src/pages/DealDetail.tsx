@@ -26,6 +26,18 @@ import { shouldPromptNewActivityAfterDone } from '../utils/dealActivities';
 import './DealDetail.css';
 import { getDisplayStageName } from '../utils/stageNames';
 
+const instagramProfileUrl = (value: string): string => {
+  const trimmed = value.trim();
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  const handle = trimmed
+    .replace(/^@/, '')
+    .replace(/^(www\.)?instagram\.com\//i, '')
+    .split(/[/?#]/)[0];
+  return `https://www.instagram.com/${encodeURIComponent(handle)}/`;
+};
+
 type ActiveTab = 'Activity' | 'Notes' | 'Meeting scheduler' | 'Call' | 'Email' | 'Send quote' | 'Send Contract' | 'Share Worklinks';
 
 // Source and Sub-Source constants
@@ -1810,42 +1822,33 @@ export default function DealDetail() {
                   )}
                 </div>
 
-                {/* Set Deal Probability */}
+                {(formData.phoneNumber || person?.phone || '').trim() && (
+                  <div className="deal-field-row">
+                    <div className="deal-field-display">
+                      <span className="deal-field-icon">📞</span>
+                      <span className="deal-field-text">{(formData.phoneNumber || person?.phone || '').trim()}</span>
+                    </div>
+                  </div>
+                )}
+
                 <div className="deal-field-row">
-                  {editingField === 'probability' ? (
-                    <div className="deal-field-with-icon-input">
-                      <span className="deal-field-icon">⚖️</span>
-                      <input
-                        type="number"
-                        className="deal-field-input"
-                        min="0"
-                        max="100"
-                        value={formData.probability ?? ''}
-                        onChange={(e) => handleFieldChange('probability', e.target.value ? Number(e.target.value) : null)}
-                        onBlur={() => setEditingField(null)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            setEditingField(null);
-                          }
-                        }}
-                        autoFocus
-                        placeholder="0-100"
-                      />
-                    </div>
-                  ) : (
-                    <div 
-                      className="deal-field-display" 
-                      onClick={() => setEditingField('probability')}
-                      style={{ cursor: 'pointer', color: '#2563eb' }}
-                    >
-                      <span className="deal-field-icon">⚖️</span>
-                      <span className="deal-field-text">
-                        {formData.probability !== null && formData.probability !== undefined 
-                          ? `${formData.probability}%` 
-                          : 'Set deal probability'}
-                      </span>
-                    </div>
-                  )}
+                  <div className="deal-field-display">
+                    <span className="deal-field-icon">@</span>
+                    {person?.instagramId?.trim() ? (
+                      <a
+                        className="deal-field-text"
+                        href={instagramProfileUrl(person.instagramId)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        style={{ color: '#2563eb', textDecoration: 'underline' }}
+                      >
+                        {person.instagramId.trim().replace(/^@/, '')}
+                      </a>
+                    ) : (
+                      <span className="deal-field-text">—</span>
+                    )}
+                  </div>
                 </div>
 
                 {/* Set Expected Close Date */}
