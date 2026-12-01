@@ -27,13 +27,15 @@ jobs:
           rm -rf node_modules
           npm ci --no-audit --no-fund
         env:
-          NODE_OPTIONS: --max-old-space-size=2048
+          NODE_OPTIONS: --max-old-space-size=1024
 
       - name: Build frontend
-        run: npm run build
+        run: |
+          free -h || true
+          npm run build
         env:
-          # Stay under the self-hosted runner's RAM. A 2GB heap was SIGKILLed (exit 137) during chunk rendering.
-          NODE_OPTIONS: --max-old-space-size=1536
+          # Exit 137 = Linux OOM killer. Keep heap below instance RAM (often 1–2 GB on small EC2).
+          NODE_OPTIONS: --max-old-space-size=1024
 
       - name: Deploy to Nginx
         run: |
