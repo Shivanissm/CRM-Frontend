@@ -3503,16 +3503,33 @@ const handleEditSave = async (value: ActivityFormValues & { id?: number }) => {
             })()}
           </span>
         );
-      case 'deal':
+      case 'deal': {
         const dealName = a.dealName || (a.dealId ? dealsMap.get(a.dealId) : null);
+        if (!dealName || !a.dealId) {
+          return (
+            <span
+              className={statusClass(a)}
+              style={{ textDecoration: a.done ? 'line-through' : 'none' }}
+            >
+              {dealName || '-'}
+            </span>
+          );
+        }
         return (
-          <span 
-            className={statusClass(a)}
-            style={{ textDecoration: a.done ? 'line-through' : 'none' }}
+          <button
+            type="button"
+            className={`act-deal-link ${statusClass(a)}`}
+            title="Open deal"
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate(`/deals/${a.dealId}`);
+            }}
+            style={{ textDecoration: a.done ? 'line-through' : undefined }}
           >
-            {dealName || '-'}
-          </span>
+            {dealName}
+          </button>
         );
+      }
       case 'instagramId':
         return (
           <span 
@@ -4463,7 +4480,25 @@ const handleEditSave = async (value: ActivityFormValues & { id?: number }) => {
               </span>
             </div>
             <div className="act-card-meta">
-              <div>{a.dealName || (a.dealId ? dealsMap.get(a.dealId) : null) || '-'}</div>
+              <div>
+                {(() => {
+                  const dealName = a.dealName || (a.dealId ? dealsMap.get(a.dealId) : null);
+                  if (!dealName || !a.dealId) return dealName || '-';
+                  return (
+                    <button
+                      type="button"
+                      className="act-deal-link"
+                      title="Open deal"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/deals/${a.dealId}`);
+                      }}
+                    >
+                      {dealName}
+                    </button>
+                  );
+                })()}
+              </div>
               <div>{a.dueDate || a.date || '-'}</div>
               <div className="act-owner">
                 <span className="act-avatar" aria-hidden="true">{getOwnerInitials(a.assignedUser)}</span>

@@ -620,6 +620,21 @@
   color: #65777D;
 }
 
+.activities-workspace .act-deal-link {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: #1B8A4A;
+  cursor: pointer;
+  text-align: left;
+}
+
+.activities-workspace .act-deal-link:hover {
+  text-decoration: underline;
+}
+
 .activities-workspace .act-row-menu {
   position: absolute;
   background: #fff;
